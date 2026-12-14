@@ -30,6 +30,20 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
   const barcodeRef = useRef<SVGSVGElement | null>(null);
   const [livePrintDate, setLivePrintDate] = useState<string>(() => formatLivePrintDate());
 
+  const trimmedName = (product.name || '').trim();
+  const isLongName = trimmedName.length > 25;
+  const barcodeHeightFactor =
+    template.showBulkPrice && isLongName ? 1.95 : isLongName ? 2.15 : 2.3;
+
+  // Adaptive title font size so long descriptions (including ML/GR/L units) stay fully readable without truncation
+  const getTitleFontSize = (baseSize: number) => {
+    const len = trimmedName.length;
+    if (len <= 24) return baseSize * scale;
+    if (len <= 38) return (baseSize - 1.5) * scale;
+    if (len <= 52) return (baseSize - 2.3) * scale;
+    return (baseSize - 3.0) * scale;
+  };
+
   // Keep print date synced live with current system clock
   useEffect(() => {
     setLivePrintDate(formatLivePrintDate());
@@ -49,11 +63,11 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
 
       JsBarcode(barcodeRef.current, product.barcode, {
         format: format,
-        width: 1.5 * scale,
-        height: (template.barcodeHeightMm || 13) * 2.35 * scale,
+        width: 1.45 * scale,
+        height: (template.barcodeHeightMm || 13) * barcodeHeightFactor * scale,
         displayValue: true,
         font: 'monospace',
-        fontSize: 11.5 * scale,
+        fontSize: 11 * scale,
         textMargin: 1.5 * scale,
         margin: 1 * scale,
         background: '#ffffff',
@@ -65,10 +79,10 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
         if (barcodeRef.current) {
           JsBarcode(barcodeRef.current, product.barcode, {
             format: 'CODE128',
-            width: 1.35 * scale,
-            height: (template.barcodeHeightMm || 13) * 2.35 * scale,
+            width: 1.3 * scale,
+            height: (template.barcodeHeightMm || 13) * barcodeHeightFactor * scale,
             displayValue: true,
-            fontSize: 11 * scale,
+            fontSize: 10.5 * scale,
             textMargin: 1.5 * scale,
             margin: 1 * scale,
           });
@@ -77,7 +91,7 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
         // Silent fallback
       }
     }
-  }, [product.barcode, template.barcodeHeightMm, scale]);
+  }, [product.barcode, template.barcodeHeightMm, scale, barcodeHeightFactor]);
 
   // Dimensions in mm converted to pixel preview for screen fidelity
   // 1 mm ≈ 3.78 px at standard 96 DPI screen
@@ -94,74 +108,80 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
   if (template.type === 'supermarket_shelf') {
     return (
       <div
-        className={`label-item relative bg-white border border-slate-300 shadow-sm overflow-hidden select-none font-sans text-slate-800 ${className}`}
+        className={`label-item relative bg-white border border-slate-300 shadow-sm select-none font-sans text-slate-800 flex flex-col justify-between ${className}`}
         style={{
           width: isPrintMode ? `${template.widthMm}mm` : `${widthPx}px`,
-          height: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
+          minHeight: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
           padding: `${4 * scale}px ${6 * scale}px`,
           boxSizing: 'border-box',
         }}
       >
-        {/* Top: Product Name in clean dark blue uppercase */}
-        <div
-          className="font-extrabold text-slate-800 tracking-tight leading-tight uppercase truncate"
-          style={{ fontSize: `${12.5 * scale}px`, marginBottom: `${2.5 * scale}px` }}
-          title={product.name}
-        >
-          {product.name}
-        </div>
-
-        {/* Middle-Right: Bold Red Multi-Tier Price */}
-        <div className="flex flex-col items-end justify-center my-0.5">
-          {/* Unit Price */}
-          <div className="flex items-baseline gap-1 leading-none">
-            <span
-              className="font-extrabold tracking-tight"
-              style={{
-                color: template.primaryPriceColor || '#dc2626',
-                fontSize: `${19.5 * scale}px`,
-              }}
-            >
-              {formatMoney(product.pricing.unitPrice)}
-            </span>
-            <span
-              className="font-semibold text-slate-600 uppercase"
-              style={{ fontSize: `${11 * scale}px` }}
-            >
-              / {product.pricing.unitLabel} / {product.pricing.unitQuantity}
-            </span>
+        <div>
+          {/* Top: Full Product Name without truncation so ML/GR/L size is always clearly readable */}
+          <div
+            className="label-product-title font-extrabold text-slate-800 tracking-tight uppercase whitespace-normal break-words"
+            style={{
+              fontSize: `${getTitleFontSize(12.2)}px`,
+              lineHeight: 1.15,
+              marginBottom: `${2 * scale}px`,
+            }}
+            title={product.name}
+          >
+            {product.name}
           </div>
 
-          {/* Bulk/Carton Price */}
-          {template.showBulkPrice && product.pricing.bulkPrice && product.pricing.bulkLabel && (
-            <div className="flex items-baseline gap-1 leading-none mt-1">
+          {/* Middle-Right: Bold Red Multi-Tier Price */}
+          <div className="flex flex-col items-end justify-center my-0.5">
+            {/* Unit Price */}
+            <div className="flex items-baseline gap-1 leading-none">
               <span
-                className="font-bold tracking-tight"
+                className="font-extrabold tracking-tight"
                 style={{
                   color: template.primaryPriceColor || '#dc2626',
-                  fontSize: `${14.5 * scale}px`,
+                  fontSize: `${(isLongName && template.showBulkPrice ? 18 : 19) * scale}px`,
                 }}
               >
-                {formatMoney(product.pricing.bulkPrice)}
+                {formatMoney(product.pricing.unitPrice)}
               </span>
               <span
                 className="font-semibold text-slate-600 uppercase"
-                style={{ fontSize: `${10 * scale}px` }}
+                style={{ fontSize: `${10.5 * scale}px` }}
               >
-                / {product.pricing.bulkLabel} / {product.pricing.bulkQuantity || 1}
+                / {product.pricing.unitLabel} / {product.pricing.unitQuantity}
               </span>
             </div>
-          )}
+
+            {/* Bulk/Carton Price */}
+            {template.showBulkPrice && product.pricing.bulkPrice && product.pricing.bulkLabel && (
+              <div className="flex items-baseline gap-1 leading-none mt-0.5">
+                <span
+                  className="font-bold tracking-tight"
+                  style={{
+                    color: template.primaryPriceColor || '#dc2626',
+                    fontSize: `${(isLongName ? 13.5 : 14.5) * scale}px`,
+                  }}
+                >
+                  {formatMoney(product.pricing.bulkPrice)}
+                </span>
+                <span
+                  className="font-semibold text-slate-600 uppercase"
+                  style={{ fontSize: `${9.5 * scale}px` }}
+                >
+                  / {product.pricing.bulkLabel} / {product.pricing.bulkQuantity || 1}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Bottom: Barcode on left + SKU & Effective Date on right */}
-        <div className="absolute bottom-1.5 left-2 right-2 flex items-end justify-between">
-          <div className="flex-shrink-0">
-            <svg ref={barcodeRef} className="block -ml-1" />
+        <div className="flex items-end justify-between gap-1.5 mt-auto pt-0.5">
+          <div className="min-w-0 flex-1">
+            <svg ref={barcodeRef} className="block max-w-full h-auto" />
           </div>
 
           <div
-            className="flex flex-col items-end justify-end text-slate-600 font-mono text-right pb-1 leading-tight"
+            className="flex flex-col items-end justify-end text-slate-600 font-mono text-right pb-0.5 leading-tight flex-shrink-0"
             style={{ fontSize: `${10 * scale}px` }}
           >
             {template.showSku && (
@@ -186,55 +206,59 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
     const promo = product.promotionalDiscount;
     return (
       <div
-        className={`label-item relative bg-white border-2 border-red-500 shadow-sm overflow-hidden select-none font-sans text-slate-800 ${className}`}
+        className={`label-item relative bg-white border-2 border-red-500 shadow-sm select-none font-sans text-slate-800 flex flex-col justify-between ${className}`}
         style={{
           width: isPrintMode ? `${template.widthMm}mm` : `${widthPx}px`,
-          height: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
+          minHeight: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
           padding: `${2 * scale}px ${4 * scale}px`,
           boxSizing: 'border-box',
         }}
       >
-        {/* Yellow Promo Ribbon */}
-        <div className="bg-amber-400 text-slate-900 font-black tracking-wider uppercase text-center py-0.5 text-[9px] -mx-1 -mt-1 mb-1">
-          ★ {promo?.promoLabel || 'SPECIAL PROMOTION'} ★
-        </div>
-
-        <div className="flex justify-between items-start">
-          <div className="font-bold text-slate-800 text-[10px] uppercase truncate max-w-[70%]">
-            {product.name}
+        <div>
+          {/* Yellow Promo Ribbon */}
+          <div className="bg-amber-400 text-slate-900 font-black tracking-wider uppercase text-center py-0.5 text-[9px] -mx-1 -mt-1 mb-1">
+            ★ {promo?.promoLabel || 'SPECIAL PROMOTION'} ★
           </div>
-          {promo && (
-            <span className="bg-red-600 text-white font-extrabold text-[9px] px-1 rounded">
-              -{promo.discountPercent}%
-            </span>
-          )}
-        </div>
 
-        <div className="flex justify-between items-center my-1">
-          <div>
+          <div className="flex justify-between items-start gap-1">
+            <div className="label-product-title font-bold text-slate-800 text-[10px] leading-tight uppercase whitespace-normal break-words flex-1">
+              {product.name}
+            </div>
             {promo && (
-              <div className="text-[9px] text-slate-400 line-through">
-                {formatMoney(promo.originalPrice)}
-              </div>
+              <span className="bg-red-600 text-white font-extrabold text-[9px] px-1 rounded flex-shrink-0">
+                -{promo.discountPercent}%
+              </span>
             )}
-            <div className="text-[18px] font-black text-red-600 leading-none">
-              {formatMoney(product.pricing.unitPrice)}
+          </div>
+
+          <div className="flex justify-between items-center my-1">
+            <div>
+              {promo && (
+                <div className="text-[9px] text-slate-400 line-through">
+                  {formatMoney(promo.originalPrice)}
+                </div>
+              )}
+              <div className="text-[18px] font-black text-red-600 leading-none">
+                {formatMoney(product.pricing.unitPrice)}
+              </div>
+            </div>
+
+            <div className="text-right text-[8px] text-slate-500">
+              <div>PER {product.pricing.unitLabel}</div>
+              {template.showBulkPrice && product.pricing.bulkPrice && (
+                <div className="font-semibold text-slate-700">
+                  {formatMoney(product.pricing.bulkPrice)}/{product.pricing.bulkLabel}
+                </div>
+              )}
             </div>
           </div>
-
-          <div className="text-right text-[8px] text-slate-500">
-            <div>PER {product.pricing.unitLabel}</div>
-            {template.showBulkPrice && product.pricing.bulkPrice && (
-              <div className="font-semibold text-slate-700">
-                {formatMoney(product.pricing.bulkPrice)}/{product.pricing.bulkLabel}
-              </div>
-            )}
-          </div>
         </div>
 
-        <div className="flex justify-between items-end mt-1">
-          <svg ref={barcodeRef} className="block -ml-1" />
-          <div className="text-right font-mono text-[8px] text-slate-500">
+        <div className="flex justify-between items-end mt-auto pt-0.5 gap-1">
+          <div className="min-w-0 flex-1">
+            <svg ref={barcodeRef} className="block max-w-full h-auto" />
+          </div>
+          <div className="text-right font-mono text-[8px] text-slate-500 flex-shrink-0">
             <div>SKU: {product.sku}</div>
             <div>{livePrintDate}</div>
           </div>
@@ -247,23 +271,25 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
   if (template.type === 'compact_tag_40x20') {
     return (
       <div
-        className={`label-item relative bg-white border border-slate-300 shadow-sm overflow-hidden select-none font-sans text-slate-900 ${className}`}
+        className={`label-item relative bg-white border border-slate-300 shadow-sm select-none font-sans text-slate-900 flex flex-col justify-between ${className}`}
         style={{
           width: isPrintMode ? `${template.widthMm}mm` : `${widthPx}px`,
-          height: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
+          minHeight: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
           padding: `${2 * scale}px ${3 * scale}px`,
           boxSizing: 'border-box',
         }}
       >
-        <div className="font-bold text-[9px] uppercase truncate">{product.name}</div>
+        <div className="label-product-title font-bold text-[8.5px] leading-[1.1] uppercase whitespace-normal break-words">
+          {product.name}
+        </div>
         <div className="flex justify-between items-center my-0.5">
           <span className="font-black text-[13px] text-slate-900">
             {formatMoney(product.pricing.unitPrice)}
           </span>
           <span className="font-mono text-[8px] text-slate-500">#{product.sku}</span>
         </div>
-        <div className="flex justify-center -mt-1">
-          <svg ref={barcodeRef} className="block" />
+        <div className="flex justify-center mt-auto">
+          <svg ref={barcodeRef} className="block max-w-full h-auto" />
         </div>
       </div>
     );
@@ -273,10 +299,10 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
   if (template.type === 'warehouse_box_100x70') {
     return (
       <div
-        className={`label-item relative bg-white border-2 border-slate-800 shadow-sm overflow-hidden select-none font-sans text-slate-900 ${className}`}
+        className={`label-item relative bg-white border-2 border-slate-800 shadow-sm select-none font-sans text-slate-900 ${className}`}
         style={{
           width: isPrintMode ? `${template.widthMm}mm` : `${widthPx}px`,
-          height: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
+          minHeight: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
           padding: `${8 * scale}px`,
           boxSizing: 'border-box',
         }}
@@ -290,7 +316,9 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
           </span>
         </div>
 
-        <div className="text-base font-black uppercase mb-1">{product.name}</div>
+        <div className="label-product-title text-base font-black uppercase leading-tight whitespace-normal break-words mb-1">
+          {product.name}
+        </div>
         <div className="text-xs text-slate-600 mb-2">
           DEPT: {product.department} | BRAND: {product.brand}
         </div>
@@ -315,8 +343,8 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
         </div>
 
         <div className="flex justify-between items-end pt-2">
-          <svg ref={barcodeRef} className="block" />
-          <div className="text-right font-mono text-xs">
+          <svg ref={barcodeRef} className="block max-w-full h-auto" />
+          <div className="text-right font-mono text-xs flex-shrink-0">
             <div className="font-bold">SKU: {product.sku}</div>
             <div className="text-slate-500">DATE: {livePrintDate}</div>
           </div>
@@ -328,36 +356,40 @@ export const LabelPreview: React.FC<LabelPreviewProps> = ({
   // 5. Standard Retail Label (50mm x 30mm)
   return (
     <div
-      className={`label-item relative bg-white border border-slate-300 shadow-sm overflow-hidden select-none font-sans text-slate-900 ${className}`}
+      className={`label-item relative bg-white border border-slate-300 shadow-sm select-none font-sans text-slate-900 flex flex-col justify-between ${className}`}
       style={{
         width: isPrintMode ? `${template.widthMm}mm` : `${widthPx}px`,
-        height: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
+        minHeight: isPrintMode ? `${template.heightMm}mm` : `${heightPx}px`,
         padding: `${3 * scale}px ${4 * scale}px`,
         boxSizing: 'border-box',
       }}
     >
-      {template.showStoreName && (
-        <div className="text-[8px] font-bold text-slate-500 uppercase tracking-wider text-center border-b border-slate-200 pb-0.5 mb-1">
-          {store?.name || 'AMAN RETAIL STORE'}
+      <div>
+        {template.showStoreName && (
+          <div className="text-[8px] font-bold text-slate-500 uppercase tracking-wider text-center border-b border-slate-200 pb-0.5 mb-1">
+            {store?.name || 'AMAN RETAIL STORE'}
+          </div>
+        )}
+
+        <div className="label-product-title font-bold text-[9.5px] text-slate-800 uppercase whitespace-normal break-words leading-[1.15]">
+          {product.name}
         </div>
-      )}
 
-      <div className="font-bold text-[10px] text-slate-800 uppercase truncate leading-tight">
-        {product.name}
+        <div className="flex justify-between items-baseline mt-0.5">
+          <span className="font-black text-[15px] text-slate-900 leading-none">
+            {formatMoney(product.pricing.unitPrice)}
+          </span>
+          <span className="text-[9px] text-slate-500 font-medium uppercase">
+            / {product.pricing.unitLabel}
+          </span>
+        </div>
       </div>
 
-      <div className="flex justify-between items-baseline mt-1">
-        <span className="font-black text-[15px] text-slate-900 leading-none">
-          {formatMoney(product.pricing.unitPrice)}
-        </span>
-        <span className="text-[9px] text-slate-500 font-medium uppercase">
-          / {product.pricing.unitLabel}
-        </span>
-      </div>
-
-      <div className="flex justify-between items-end mt-1">
-        <svg ref={barcodeRef} className="block -ml-1" />
-        <div className="text-right font-mono text-[8px] text-slate-500 pb-0.5">
+      <div className="flex justify-between items-end mt-auto pt-0.5 gap-1">
+        <div className="min-w-0 flex-1">
+          <svg ref={barcodeRef} className="block max-w-full h-auto" />
+        </div>
+        <div className="text-right font-mono text-[8px] text-slate-500 pb-0.5 flex-shrink-0">
           {template.showSku && <div>{product.sku}</div>}
           {template.showDate && <div>{livePrintDate}</div>}
         </div>

@@ -186,6 +186,30 @@ export default function App() {
     setBatchQueue([]);
   };
 
+  // Delete product and clean up from batch print queue
+  const handleDeleteProduct = (productId: string) => {
+    storageService.deleteProduct(productId);
+    setBatchQueue((prev) => prev.filter((item) => item.product.id !== productId));
+  };
+
+  // Save product and sync any existing item in batch print queue
+  const handleSaveProduct = (savedProduct: Product) => {
+    storageService.saveProduct(savedProduct);
+    setBatchQueue((prev) =>
+      prev.map((item) =>
+        item.product.id === savedProduct.id ? { ...item, product: savedProduct } : item
+      )
+    );
+  };
+
+  // Toggle CRT / Bulk Price visibility on the active template without losing stored CRT prices
+  const handleToggleBulkPrice = (showBulk: boolean) => {
+    const targetTmpl = templates.find((t) => t.id === activeTemplateId) || templates[0];
+    if (targetTmpl) {
+      storageService.saveTemplate({ ...targetTmpl, showBulkPrice: showBulk });
+    }
+  };
+
   // Add multiple items to batch
   const handleAddBatchToQueue = (items: { product: Product; quantity: number }[]) => {
     items.forEach((item) => {
@@ -388,10 +412,12 @@ export default function App() {
               setEditingProduct(null);
               setProductFormOpen(true);
             }}
-            onDeleteProduct={(id) => storageService.deleteProduct(id)}
+            onDeleteProduct={handleDeleteProduct}
             onOpenImport={() => setProductImportOpen(true)}
             userRole={currentUser.role}
             templates={templates}
+            showBulkPrice={activeTemplate?.showBulkPrice ?? false}
+            onToggleBulkPrice={handleToggleBulkPrice}
           />
         )}
 
@@ -482,6 +508,7 @@ export default function App() {
         templates={templates}
         activeTemplateId={activeTemplateId}
         onSelectTemplate={setActiveTemplateId}
+        onToggleBulkPrice={handleToggleBulkPrice}
         activeStore={activeStore}
         printerSettings={printerSettings}
       />
@@ -537,7 +564,8 @@ export default function App() {
           setProductFormOpen(false);
           setEditingProduct(null);
         }}
-        onSave={(p) => storageService.saveProduct(p)}
+        onSave={handleSaveProduct}
+        onDelete={handleDeleteProduct}
         productToEdit={editingProduct}
         stores={stores}
         activeStoreId={activeStore.id}

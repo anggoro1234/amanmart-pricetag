@@ -104,9 +104,18 @@ class ThermalPrinterService {
       `CLS`,
     ];
 
-    // Clean product title (max 28 chars for width fit)
-    const cleanName = product.name.replace(/["']/g, '');
-    lines.push(`TEXT 16, 16, "3", 0, 1, 1, "${cleanName.slice(0, 32)}"`);
+    // Clean product title and wrap into 2 lines when longer than 28 chars so ML/GR units are never cut off
+    const cleanName = product.name.replace(/["']/g, '').trim();
+    if (cleanName.length <= 28) {
+      lines.push(`TEXT 16, 14, "3", 0, 1, 1, "${cleanName}"`);
+    } else {
+      let splitIdx = cleanName.lastIndexOf(' ', 28);
+      if (splitIdx < 12) splitIdx = 28;
+      const line1 = cleanName.slice(0, splitIdx).trim();
+      const line2 = cleanName.slice(splitIdx).trim();
+      lines.push(`TEXT 16, 10, "2", 0, 1, 1, "${line1}"`);
+      lines.push(`TEXT 16, 30, "2", 0, 1, 1, "${line2}"`);
+    }
 
     // Red/bold unit price
     const unitPriceFormatted = `${product.currency} ${product.pricing.unitPrice.toLocaleString('id-ID')} / ${product.pricing.unitLabel} / ${product.pricing.unitQuantity}`;
@@ -284,6 +293,7 @@ class ThermalPrinterService {
             }
             .print-container > div {
               width: 100% !important;
+              height: 100% !important;
               display: flex !important;
               flex-direction: column !important;
               align-items: stretch !important;
@@ -292,14 +302,22 @@ class ThermalPrinterService {
             }
             .label-item {
               width: 100% !important;
+              flex: 1 !important;
               min-height: ${tagHeightMm}mm !important;
-              height: ${tagHeightMm}mm !important;
-              padding: 2.2mm 3.2mm !important;
+              height: auto !important;
+              padding: 2.2mm 3mm !important;
               border: 1px solid #94a3b8 !important;
               box-sizing: border-box !important;
               page-break-inside: avoid !important;
               break-inside: avoid !important;
               max-width: 100% !important;
+              overflow: visible !important;
+            }
+            .label-product-title {
+              white-space: normal !important;
+              overflow: visible !important;
+              text-overflow: clip !important;
+              word-break: break-word !important;
             }
             .print\\:hidden {
               display: none !important;

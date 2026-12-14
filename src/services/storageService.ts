@@ -135,21 +135,36 @@ class StorageService {
     if (!localStorage.getItem(STORAGE_KEYS.TEMPLATES)) {
       localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(INITIAL_TEMPLATES));
     } else {
-      // Upgrade default supermarket shelf template size if still using old small 65x28 dimensions
+      // Upgrade default supermarket shelf template size & default showBulkPrice to false (PCS only by default)
+      const bulkMigratedKey = 'aman_label_bulk_default_hidden_v1';
+      const alreadyMigratedBulk = localStorage.getItem(bulkMigratedKey) === 'true';
       try {
         const storedTemplates: LabelTemplateConfig[] = JSON.parse(
           localStorage.getItem(STORAGE_KEYS.TEMPLATES) || '[]'
         );
         let tmplModified = false;
         const updatedTemplates = storedTemplates.map((t) => {
-          if (t.id === 'tmpl-supermarket' && t.widthMm <= 65 && t.heightMm <= 28) {
-            tmplModified = true;
-            return { ...t, widthMm: 72, heightMm: 35, barcodeHeightMm: 13 };
+          if (t.id === 'tmpl-supermarket') {
+            const needsSizeUpgrade = t.widthMm <= 65 && t.heightMm <= 28;
+            const needsBulkHide = !alreadyMigratedBulk && t.showBulkPrice === true;
+            if (needsSizeUpgrade || needsBulkHide) {
+              tmplModified = true;
+              return {
+                ...t,
+                widthMm: needsSizeUpgrade ? 72 : t.widthMm,
+                heightMm: needsSizeUpgrade ? 35 : t.heightMm,
+                barcodeHeightMm: needsSizeUpgrade ? 13 : t.barcodeHeightMm,
+                showBulkPrice: needsBulkHide ? false : t.showBulkPrice,
+              };
+            }
           }
           return t;
         });
         if (tmplModified) {
           localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(updatedTemplates));
+        }
+        if (!alreadyMigratedBulk) {
+          localStorage.setItem(bulkMigratedKey, 'true');
         }
       } catch {}
     }

@@ -370,7 +370,7 @@ export const INITIAL_TEMPLATES: LabelTemplateConfig[] = [
     widthMm: 72,
     heightMm: 35,
     showStoreName: false,
-    showBulkPrice: true,
+    showBulkPrice: false,
     showSku: true,
     showDate: true,
     showDepartment: false,

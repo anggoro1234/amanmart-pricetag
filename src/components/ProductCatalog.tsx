@@ -7,11 +7,14 @@ import {
   Download, 
   Upload, 
   Edit3, 
+  Trash2,
   AlertTriangle, 
   ArrowUpDown, 
   Barcode as BarcodeIcon, 
   GripVertical,
-  FolderPlus
+  FolderPlus,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { Product, ProductStock, StoreLocation, LabelTemplateConfig, UserRole, PrintQueueItem } from '../types';
 import { audioService } from '../services/audioService';
@@ -31,6 +34,8 @@ interface ProductCatalogProps {
   onOpenImport?: () => void;
   userRole: UserRole;
   templates: LabelTemplateConfig[];
+  showBulkPrice?: boolean;
+  onToggleBulkPrice?: (show: boolean) => void;
 }
 
 export const ProductCatalog: React.FC<ProductCatalogProps> = ({
@@ -44,8 +49,11 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   onAdjustStock,
   onEditProduct,
   onAddNewProduct,
+  onDeleteProduct,
   onOpenImport,
   userRole,
+  showBulkPrice = false,
+  onToggleBulkPrice,
 }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -117,6 +125,13 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
     if (onOpenBatchPrint) onOpenBatchPrint();
   };
 
+  // Delete single product with confirmation
+  const handleConfirmDelete = (product: Product) => {
+    if (window.confirm(`Hapus item "${product.name}" (SKU: ${product.sku}) dari daftar produk?`)) {
+      onDeleteProduct(product.id);
+    }
+  };
+
   // Export Catalog to CSV
   const handleExportCSV = () => {
     const headers = ['SKU', 'Barcode', 'Name', 'Category', 'Unit_Price', 'Bulk_Price', 'ActiveStore_Stock'];
@@ -173,6 +188,31 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
               </option>
             ))}
           </select>
+
+          {/* Toggle PCS Only vs PCS + CRT Bulk Price */}
+          {onToggleBulkPrice && (
+            <button
+              onClick={() => onToggleBulkPrice(!showBulkPrice)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                showBulkPrice
+                  ? 'bg-blue-50 border-blue-300 text-blue-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+              title="Ubah tampilan harga CRT (data harga CRT tetap tersimpan aman)"
+            >
+              {showBulkPrice ? (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-blue-600" />
+                  Harga: PCS + CRT
+                </>
+              ) : (
+                <>
+                  <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                  Harga: Hanya PCS
+                </>
+              )}
+            </button>
+          )}
 
           {/* Add Entire Selected Category to Print Batch */}
           {selectedCategory !== 'ALL' && filteredProducts.length > 0 && (
@@ -285,7 +325,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
               <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-bold uppercase tracking-wider">
                 <th className="py-3 px-4">Item Details &amp; SKU</th>
                 <th className="py-3 px-4">Barcode</th>
-                <th className="py-3 px-4">Unit / Bulk Pricing</th>
+                <th className="py-3 px-4">
+                  {showBulkPrice ? 'Unit / Bulk Pricing' : 'Unit Pricing (Per PCS)'}
+                </th>
                 <th className="py-3 px-4 text-center">
                   Stock at {activeStore.code}
                 </th>
@@ -367,7 +409,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                         </div>
                       </td>
 
-                      {/* Pricing */}
+                      {/* Pricing (Shows only PCS price by default; CRT shown when toggled ON) */}
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-red-600 text-sm leading-tight">
                           {product.currency} {product.pricing.unitPrice.toLocaleString('id-ID')}
@@ -376,7 +418,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                             / {product.pricing.unitLabel}
                           </span>
                         </div>
-                        {product.pricing.bulkPrice && (
+                        {showBulkPrice && product.pricing.bulkPrice ? (
                           <div className="text-[11px] text-slate-500 font-medium">
                             {product.currency} {product.pricing.bulkPrice.toLocaleString('id-ID')}
                             <span className="text-[10px]">
@@ -384,7 +426,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                               / {product.pricing.bulkLabel} ({product.pricing.bulkQuantity})
                             </span>
                           </div>
-                        )}
+                        ) : null}
                       </td>
 
                       {/* Current Store Stock */}
@@ -464,16 +506,23 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                             </button>
                           )}
 
-                          {/* Edit / Delete */}
-                          {userRole === 'ADMIN' && (
-                            <button
-                              onClick={() => onEditProduct(product)}
-                              className="p-1.5 hover:bg-slate-100 text-slate-500 hover:text-blue-600 rounded-lg transition"
-                              title="Edit Product Details"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          {/* Edit Product Details */}
+                          <button
+                            onClick={() => onEditProduct(product)}
+                            className="p-1.5 hover:bg-blue-50 text-slate-500 hover:text-blue-600 rounded-lg transition"
+                            title={`Edit ${product.name}`}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Delete Product Item */}
+                          <button
+                            onClick={() => handleConfirmDelete(product)}
+                            className="p-1.5 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-lg transition"
+                            title={`Hapus ${product.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>

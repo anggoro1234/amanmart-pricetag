@@ -34,6 +34,7 @@ interface BatchPrintModalProps {
   templates: LabelTemplateConfig[];
   activeTemplateId: string;
   onSelectTemplate: (templateId: string) => void;
+  onToggleBulkPrice?: (show: boolean) => void;
   activeStore: StoreLocation;
   printerSettings: ThermalPrinterSettings;
 }
@@ -51,6 +52,7 @@ export const BatchPrintModal: React.FC<BatchPrintModalProps> = ({
   templates,
   activeTemplateId,
   onSelectTemplate,
+  onToggleBulkPrice,
   activeStore,
   printerSettings,
 }) => {
@@ -333,6 +335,21 @@ export const BatchPrintModal: React.FC<BatchPrintModalProps> = ({
               <option value="1.2">Extra Besar (68x43mm)</option>
             </select>
           </div>
+
+          {/* Toggle CRT Bulk Price vs PCS Only */}
+          {onToggleBulkPrice && (
+            <button
+              onClick={() => onToggleBulkPrice(!currentTemplate.showBulkPrice)}
+              className={`px-3 py-1.5 rounded-lg font-bold border transition ${
+                currentTemplate.showBulkPrice
+                  ? 'bg-blue-50 border-blue-300 text-blue-800'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+              }`}
+              title="Sembunyikan atau tampilkan harga CRT (data harga CRT tetap tersimpan)"
+            >
+              {currentTemplate.showBulkPrice ? 'Harga: PCS + CRT (Aktif)' : 'Harga: Hanya PCS (CRT Disembunyikan)'}
+            </button>
+          )}
 
           {/* Clear Queue */}
           {queue.length > 0 && (

@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { X, Save, Barcode as BarcodeIcon, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Save, Barcode as BarcodeIcon, Trash2 } from 'lucide-react';
 import { Product, StoreLocation } from '../types';
 
 interface ProductFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (product: Product) => void;
+  onDelete?: (productId: string) => void;
   productToEdit?: Product | null;
   stores: StoreLocation[];
   activeStoreId: string;
@@ -15,28 +16,57 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onDelete,
   productToEdit,
   stores,
   activeStoreId,
 }) => {
-  const [sku, setSku] = useState<string>(productToEdit?.sku || `100${Math.floor(1000 + Math.random() * 9000)}`);
-  const [barcode, setBarcode] = useState<string>(
-    productToEdit?.barcode || `899${Math.floor(1000000000 + Math.random() * 9000000000)}`
-  );
-  const [name, setName] = useState<string>(productToEdit?.name || '');
-  const [category, setCategory] = useState<string>(productToEdit?.category || 'Grocery');
-  const [brand, setBrand] = useState<string>(productToEdit?.brand || '');
-  const [unitLabel, setUnitLabel] = useState<string>(productToEdit?.pricing.unitLabel || 'PCS');
-  const [unitPrice, setUnitPrice] = useState<number>(productToEdit?.pricing.unitPrice || 5000);
-  const [bulkLabel, setBulkLabel] = useState<string>(productToEdit?.pricing.bulkLabel || 'CRT');
-  const [bulkQty, setBulkQty] = useState<number>(productToEdit?.pricing.bulkQuantity || 24);
-  const [bulkPrice, setBulkPrice] = useState<number>(productToEdit?.pricing.bulkPrice || 110000);
-  const [stockQuantity, setStockQuantity] = useState<number>(
-    productToEdit?.stocks[activeStoreId]?.quantity || 50
-  );
-  const [minThreshold, setMinThreshold] = useState<number>(
-    productToEdit?.stocks[activeStoreId]?.minThreshold || 20
-  );
+  const [sku, setSku] = useState<string>('');
+  const [barcode, setBarcode] = useState<string>('');
+  const [name, setName] = useState<string>('');
+  const [category, setCategory] = useState<string>('Grocery');
+  const [brand, setBrand] = useState<string>('');
+  const [unitLabel, setUnitLabel] = useState<string>('PCS');
+  const [unitPrice, setUnitPrice] = useState<number>(5000);
+  const [bulkLabel, setBulkLabel] = useState<string>('CRT');
+  const [bulkQty, setBulkQty] = useState<number>(24);
+  const [bulkPrice, setBulkPrice] = useState<number>(0);
+  const [stockQuantity, setStockQuantity] = useState<number>(50);
+  const [minThreshold, setMinThreshold] = useState<number>(20);
+
+  // Sync form fields with actual productToEdit whenever modal opens or productToEdit changes
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (productToEdit) {
+      setSku(productToEdit.sku || '');
+      setBarcode(productToEdit.barcode || '');
+      setName(productToEdit.name || '');
+      setCategory(productToEdit.category || 'Grocery');
+      setBrand(productToEdit.brand || '');
+      setUnitLabel(productToEdit.pricing?.unitLabel || 'PCS');
+      setUnitPrice(productToEdit.pricing?.unitPrice ?? 0);
+      setBulkLabel(productToEdit.pricing?.bulkLabel || 'CRT');
+      setBulkQty(productToEdit.pricing?.bulkQuantity ?? 24);
+      setBulkPrice(productToEdit.pricing?.bulkPrice ?? 0);
+      setStockQuantity(productToEdit.stocks?.[activeStoreId]?.quantity ?? 0);
+      setMinThreshold(productToEdit.stocks?.[activeStoreId]?.minThreshold ?? 20);
+    } else {
+      // Default values when adding a brand new product
+      setSku(`100${Math.floor(1000 + Math.random() * 9000)}`);
+      setBarcode(`899${Math.floor(1000000000 + Math.random() * 9000000000)}`);
+      setName('');
+      setCategory('Grocery');
+      setBrand('');
+      setUnitLabel('PCS');
+      setUnitPrice(5000);
+      setBulkLabel('CRT');
+      setBulkQty(24);
+      setBulkPrice(0);
+      setStockQuantity(50);
+      setMinThreshold(20);
+    }
+  }, [isOpen, productToEdit, activeStoreId]);
 
   if (!isOpen) return null;
 
@@ -60,7 +90,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       return;
     }
 
-    const currentStocks = productToEdit?.stocks || {};
+    const currentStocks: Product['stocks'] = {};
+    if (productToEdit?.stocks) {
+      Object.keys(productToEdit.stocks).forEach((k) => {
+        currentStocks[k] = { ...productToEdit.stocks[k] };
+      });
+    }
+
     stores.forEach((s) => {
       if (!currentStocks[s.id]) {
         currentStocks[s.id] = {
@@ -70,29 +106,33 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           lastUpdated: new Date().toISOString(),
         };
       } else if (s.id === activeStoreId) {
-        currentStocks[s.id].quantity = stockQuantity;
-        currentStocks[s.id].minThreshold = minThreshold;
-        currentStocks[s.id].lastUpdated = new Date().toISOString();
+        currentStocks[s.id] = {
+          ...currentStocks[s.id],
+          quantity: stockQuantity,
+          minThreshold: minThreshold,
+          lastUpdated: new Date().toISOString(),
+        };
       }
     });
 
     const newProduct: Product = {
+      ...(productToEdit || {}),
       id: productToEdit?.id || `prod-${Date.now()}`,
-      sku,
-      barcode,
-      barcodeType: 'EAN13',
+      sku: sku.trim(),
+      barcode: barcode.trim(),
+      barcodeType: productToEdit?.barcodeType || 'EAN13',
       name: name.trim().toUpperCase(),
-      category,
-      brand: brand.trim() || 'Generic',
-      department: `${category} / General`,
-      currency: 'Rp.',
+      category: category.trim() || 'Grocery',
+      brand: brand.trim() || 'General',
+      department: productToEdit?.department || `${category.trim() || 'Grocery'} / General`,
+      currency: productToEdit?.currency || 'Rp.',
       pricing: {
-        unitLabel: unitLabel.trim().toUpperCase(),
-        unitQuantity: 1,
+        unitLabel: unitLabel.trim().toUpperCase() || 'PCS',
+        unitQuantity: productToEdit?.pricing?.unitQuantity || 1,
         unitPrice,
-        bulkLabel: bulkLabel.trim().toUpperCase(),
-        bulkQuantity: bulkQty,
-        bulkPrice,
+        bulkLabel: bulkLabel.trim().toUpperCase() || 'CRT',
+        bulkQuantity: bulkQty || 24,
+        bulkPrice: bulkPrice,
       },
       stocks: currentStocks,
       dateEffective: new Date().toLocaleDateString('en-GB'),
@@ -103,15 +143,30 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     onClose();
   };
 
+  const handleDeleteClick = () => {
+    if (!productToEdit || !onDelete) return;
+    if (window.confirm(`Hapus produk "${productToEdit.name}" (SKU: ${productToEdit.sku})?`)) {
+      onDelete(productToEdit.id);
+      onClose();
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <BarcodeIcon className="w-5 h-5 text-blue-400" />
-            {productToEdit ? 'Edit Product Label & Stock' : 'Add New Inventory Product'}
-          </h2>
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <BarcodeIcon className="w-5 h-5 text-blue-400" />
+              {productToEdit ? `Edit Product: ${productToEdit.name}` : 'Add New Inventory Product'}
+            </h2>
+            {productToEdit && (
+              <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                SKU: {productToEdit.sku} • Barcode: {productToEdit.barcode}
+              </p>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
@@ -202,17 +257,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
           </div>
 
-          {/* Multi-Tier Pricing (As in Attached Example) */}
+          {/* Multi-Tier Pricing */}
           <div className="p-4 bg-red-50/50 rounded-xl border border-red-200 space-y-3">
-            <span className="font-bold text-red-900 block text-xs uppercase tracking-wider">
-              Multi-Tier Retail Pricing (Like Attached Example)
-            </span>
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-red-900 block text-xs uppercase tracking-wider">
+                Retail Pricing (Harga PCS Utama &amp; Opsi Cadangan CRT)
+              </span>
+              <span className="text-[10px] text-slate-500 font-medium">
+                Harga CRT tersimpan &amp; bisa di-toggle kapan saja
+              </span>
+            </div>
 
             {/* Unit Price */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-slate-600 font-semibold mb-1">
-                  Single Unit Price (Rp.)
+                  Single Unit Price / Harga PCS (Rp.)
                 </label>
                 <input
                   type="number"
@@ -235,41 +295,41 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
             </div>
 
-            {/* Bulk / Carton Price */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* Bulk / Carton Price (Saved for future use, hidden by default on label/table) */}
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-red-200/60">
               <div>
-                <label className="block text-slate-600 font-semibold mb-1">
-                  Bulk Price (Rp.)
+                <label className="block text-slate-500 font-semibold mb-1">
+                  Bulk / CRT Price (Rp.) [Opsional]
                 </label>
                 <input
                   type="number"
                   value={bulkPrice}
                   onChange={(e) => setBulkPrice(parseInt(e.target.value) || 0)}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold font-mono"
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold font-mono text-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-600 font-semibold mb-1">
+                <label className="block text-slate-500 font-semibold mb-1">
                   Bulk Label (e.g. CRT)
                 </label>
                 <input
                   type="text"
                   value={bulkLabel}
                   onChange={(e) => setBulkLabel(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold uppercase"
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold uppercase text-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-600 font-semibold mb-1">
+                <label className="block text-slate-500 font-semibold mb-1">
                   Items in Bulk (Qty)
                 </label>
                 <input
                   type="number"
                   value={bulkQty}
                   onChange={(e) => setBulkQty(parseInt(e.target.value) || 1)}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold font-mono"
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold font-mono text-slate-700"
                 />
               </div>
             </div>
@@ -303,21 +363,36 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-semibold"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-sm active:scale-95 transition"
-            >
-              <Save className="w-4 h-4" />
-              Save Product
-            </button>
+          <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              {productToEdit && onDelete && (
+                <button
+                  type="button"
+                  onClick={handleDeleteClick}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Hapus Item
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-sm active:scale-95 transition"
+              >
+                <Save className="w-4 h-4" />
+                Save Product
+              </button>
+            </div>
           </div>
         </form>
       </div>
